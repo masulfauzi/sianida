@@ -47,7 +47,9 @@ Route::get('/siswa/nisn', [SiswaController::class, 'siswaByNisn']);
 Route::get('/siswa/cari', [SiswaController::class, 'cariSiswa']);
 
 // SSO Ujian Online: dipanggil server ujian (ujian-back) dengan header X-SSO-Secret, bukan oleh siswa
-Route::post('/ujian/sso-verify', [UjianSsoController::class, 'verify'])->middleware('throttle:60,1');
+Route::post('/ujian/sso-verify', [UjianSsoController::class, 'verify'])
+    ->withoutMiddleware('throttle:api')
+    ->middleware(['ujian.sso.secret', 'throttle:ujian-sso-verify']);
 
 // Throttle sinkron diberi prefix agar tiap endpoint punya counter sendiri (default: satu counter per IP).
 // Sinkronisasi data siswa ke Ujian Online: dipanggil ujian-back dengan header X-Ujian-Secret
@@ -111,7 +113,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/fcm-token', [FcmTokenController::class, 'destroy']);
 
     // SSO Ujian Online: kode sekali pakai (60 detik) untuk login otomatis situs ujian
-    Route::post('/ujian/sso-code', [UjianSsoController::class, 'code'])->middleware('throttle:10,1');
+    Route::post('/ujian/sso-code', [UjianSsoController::class, 'code'])
+        ->middleware('throttle:ujian-sso-code');
 
     // Kelas API endpoints
     Route::get('/kelas', [KelasController::class, 'index']);

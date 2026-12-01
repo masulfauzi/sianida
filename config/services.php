@@ -38,8 +38,10 @@ return [
     ],
 
     'ujian_sso' => [
-        'secret' => env('UJIAN_SSO_SECRET'),
-        'ttl'    => 60, // detik
+        'secret'             => env('UJIAN_SSO_SECRET'),
+        'ttl'                => 60, // detik
+        'verify_per_minute'  => (int) env('UJIAN_SSO_VERIFY_PER_MINUTE', 2000),
+        'code_per_minute'    => (int) env('UJIAN_SSO_CODE_PER_MINUTE', 10),
     ],
 
     'ujian_sync' => [

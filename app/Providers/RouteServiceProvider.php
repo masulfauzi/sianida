@@ -48,5 +48,18 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // SSO diverifikasi oleh satu backend ujian, sehingga tidak memakai
+        // limiter API umum yang hanya mengizinkan 60 request/menit per IP.
+        RateLimiter::for('ujian-sso-verify', function () {
+            return Limit::perMinute((int) config('services.ujian_sso.verify_per_minute', 2000))
+                ->by('ujian-back');
+        });
+
+        // Penerbitan kode tetap dibatasi per akun siswa, bukan per IP sekolah.
+        RateLimiter::for('ujian-sso-code', function (Request $request) {
+            return Limit::perMinute((int) config('services.ujian_sso.code_per_minute', 10))
+                ->by((string) optional($request->user())->getAuthIdentifier());
+        });
     }
 }

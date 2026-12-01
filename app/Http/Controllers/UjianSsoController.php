@@ -67,11 +67,41 @@ class UjianSsoController extends Controller
             'code' => 'required|string|max:100',
         ]);
 
-        $data = Cache::pull($this->cacheKey($validated['code']));
+        $data = $this->consume($this->cacheKey($validated['code']));
         if (! $data) {
             return response()->json(['message' => 'Kode tidak valid atau kedaluwarsa'], 404);
         }
 
         return response()->json($data); // { username, name }
+    }
+
+    /**
+     * Ambil lalu hapus data kode secara eksklusif.
+     *
+     * Cache::pull() di Laravel 9 adalah get + forget terpisah, sehingga dua
+     * verifikasi paralel atas kode yang sama bisa sama-sama berhasil. Lock per
+     * kode memastikan hanya satu request yang dapat membaca dan menghapusnya.
+     * Request yang kalah berebut lock diperlakukan sebagai kode tidak valid.
+     */
+    private function consume(string $key): ?array
+    {
+        $lock = Cache::lock($key . ':consume', 10);
+
+        if (! $lock->get()) {
+            return null;
+        }
+
+        try {
+            $data = Cache::get($key);
+            if (! is_array($data)) {
+                return null;
+            }
+
+            Cache::forget($key);
+
+            return $data;
+        } finally {
+            $lock->release();
+        }
     }
 }
