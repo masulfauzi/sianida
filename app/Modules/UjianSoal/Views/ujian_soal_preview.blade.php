@@ -230,8 +230,79 @@
 </div>
 
 @if ($total > 0)
+<dialog id="zoom-gambar" aria-label="Perbesar gambar soal"
+        class="fixed inset-0 m-auto w-[94vw] max-w-5xl rounded-xl bg-white p-3 backdrop:bg-black/70">
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+        <button type="button" id="zoom-kurang" aria-label="Perkecil" class="rounded border px-3 py-2">−</button>
+        <button type="button" id="zoom-reset" aria-label="Kembali ke ukuran pas layar" class="rounded border px-3 py-2">100%</button>
+        <button type="button" id="zoom-tambah" aria-label="Perbesar" class="rounded border px-3 py-2">+</button>
+        <form method="dialog" class="ml-auto">
+            <button class="rounded border px-3 py-2" autofocus>Tutup</button>
+        </form>
+    </div>
+    <div id="zoom-area" class="overflow-auto rounded bg-slate-100" style="height: 70dvh" tabindex="0" aria-label="Area gambar, gulir untuk melihat detail">
+        <img id="zoom-foto" alt="" class="block h-auto max-w-none">
+    </div>
+</dialog>
 <script>
 (function () {
+    var dialogZoom = document.getElementById('zoom-gambar');
+    var areaZoom = document.getElementById('zoom-area');
+    var fotoZoom = document.getElementById('zoom-foto');
+    var kurangZoom = document.getElementById('zoom-kurang');
+    var tambahZoom = document.getElementById('zoom-tambah');
+    var resetZoom = document.getElementById('zoom-reset');
+    var skalaZoom = 1;
+    var pemicuZoom;
+
+    function renderZoom() {
+        var lebarAsli = fotoZoom.naturalWidth;
+        var tinggiAsli = fotoZoom.naturalHeight;
+        var lebarPas = lebarAsli && tinggiAsli
+            ? Math.min(areaZoom.clientWidth, areaZoom.clientHeight * lebarAsli / tinggiAsli, lebarAsli)
+            : areaZoom.clientWidth;
+        fotoZoom.style.width = (lebarPas * skalaZoom) + 'px';
+        kurangZoom.disabled = skalaZoom <= 1;
+        tambahZoom.disabled = skalaZoom >= 4;
+        resetZoom.textContent = Math.round(skalaZoom * 100) + '%';
+    }
+
+    function bukaZoom(gambar, event) {
+        event.preventDefault();
+        event.stopPropagation(); // Klik gambar opsi tidak memilih jawaban.
+        var sumber = gambar.currentSrc || gambar.src;
+        if (!sumber || dialogZoom.open) return;
+        pemicuZoom = gambar;
+        skalaZoom = 1;
+        fotoZoom.alt = gambar.alt || 'Gambar soal';
+        fotoZoom.src = sumber;
+        dialogZoom.showModal();
+        renderZoom();
+        areaZoom.scrollTo(0, 0);
+    }
+
+    document.querySelectorAll('.soal-item img').forEach(function (gambar) {
+        gambar.tabIndex = 0;
+        gambar.setAttribute('role', 'button');
+        gambar.setAttribute('aria-label', 'Perbesar ' + (gambar.alt || 'gambar soal'));
+        gambar.setAttribute('aria-haspopup', 'dialog');
+        gambar.style.cursor = 'zoom-in';
+        gambar.addEventListener('click', function (e) { bukaZoom(gambar, e); });
+        gambar.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') bukaZoom(gambar, e);
+        });
+    });
+
+    fotoZoom.addEventListener('load', renderZoom);
+    kurangZoom.addEventListener('click', function () { skalaZoom = Math.max(1, skalaZoom - 0.5); renderZoom(); });
+    tambahZoom.addEventListener('click', function () { skalaZoom = Math.min(4, skalaZoom + 0.5); renderZoom(); });
+    resetZoom.addEventListener('click', function () { skalaZoom = 1; renderZoom(); areaZoom.scrollTo(0, 0); });
+    window.addEventListener('resize', function () { if (dialogZoom.open) renderZoom(); });
+    dialogZoom.addEventListener('close', function () {
+        fotoZoom.removeAttribute('src');
+        if (pemicuZoom) pemicuZoom.focus({ preventScroll: true });
+    });
+
     var items = Array.prototype.slice.call(document.querySelectorAll('.soal-item'));
     var total = items.length;
     var current = {{ (int) $startIndex }};
@@ -381,7 +452,7 @@
     document.getElementById('btn-prev').addEventListener('click', function () { tampilkan(current - 1); });
     document.getElementById('btn-next').addEventListener('click', function () { tampilkan(current + 1); });
     document.addEventListener('keydown', function (e) {
-        if (e.target.tagName === 'INPUT') return;
+        if (dialogZoom.open || e.target.tagName === 'INPUT') return;
         if (e.key === 'ArrowLeft') tampilkan(current - 1);
         if (e.key === 'ArrowRight') tampilkan(current + 1);
     });
